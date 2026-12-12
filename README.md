@@ -94,7 +94,7 @@ new PgTestHelpers({
 
 ### PgTestHelpersOptions
 
-* `connectionString` – _`string`_ – a connection string for the postgres database
+* `connectionString` – _`string`_ – a connection string for the postgres database. Required, with no default: the helpers do not read environment variables themselves, so pass the string explicitly — commonly from an environment variable such as `process.env.DATABASE_URL` (see [Test database configuration](#test-database-configuration)).
 * `fixtureFolder` – _`[string | URL]`_ – _optional_ – the path to a folder of `.csv`-file fixtures named by their respective table
 * `idleInTransactionTimeoutMs` – _`[number]`_ – _optional_ – idle-in-transaction session timeout in milliseconds, applied to pool connections. Auto-kills transactions left open by crashed tests.
 * `ignoreTables` – _`[string[]]`_ – _optional_ – names of tables to ignore when dropping
@@ -157,6 +157,30 @@ pgTestSetupFor(options, t) => Promise<PgTestHelpers>
 * `t` – _`{ after?: Function }`_ – a test context with an `after()` method (e.g., node:test's `TestContext`). Cleanup is registered via `t.after(() => helpers.end())`. Throws `TypeError` if `after` is missing.
 
 ## Using with node:test
+
+### Test database configuration
+
+Every example below passes `connectionString: process.env.DATABASE_URL`. That is a convention, not something the helpers do for you: `PgTestHelpers` takes the connection string directly and never reads environment variables. There is no default, so the setup fails at construction time with `Invalid connectionString, expected a string` if the value is not a string — including when `DATABASE_URL` is unset and `process.env.DATABASE_URL` is `undefined`.
+
+To provide the value, load a `.env` file before creating the helpers. Any dotenv loader works; this is the pattern used in this repository's own integration tests:
+
+```javascript
+import dotenv from 'dotenv';
+
+const dotenvFile = process.env.DOTENV_FILE || new URL('.env', import.meta.url);
+dotenv.config({ path: dotenvFile });
+
+if (!process.env.DATABASE_URL) {
+  throw new Error('Missing DATABASE_URL environment variable, integration tests aborted');
+}
+
+export const connectionString = process.env.DATABASE_URL;
+```
+
+* `DATABASE_URL` – the Postgres connection string passed as `connectionString`, e.g. `postgres://user:pass@localhost/pg_utils_test_db`.
+* `DOTENV_FILE` – _optional_ – overrides the `.env` path that the loader reads. Defaults to a `.env` file next to the loading module, so CI can point at a different file without changing code.
+
+Plain `connectionString` strings (as in the [Usage](#usage) example) work too — the environment variable is only a convenient way to keep credentials out of the test source.
 
 ### Per-test with `pgTestSetupFor` (recommended)
 
